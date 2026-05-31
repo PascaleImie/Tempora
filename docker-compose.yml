@@ -1,0 +1,13 @@
+services:
+  tempora:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      # Persistance de la base SQLite hors du conteneur
+      - ./db.sqlite3:/app/db.sqlite3
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: "changez-moi-en-production"
+      ALLOWED_HOSTS: "localhost,127.0.0.1"
+    restart: unless-stopped
