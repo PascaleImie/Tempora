@@ -132,6 +132,13 @@ def _count_recup_dj(qs, exclude_id=None) -> Decimal:
     return total
 
 
+def _count_recup_entries(qs, exclude_id=None) -> int:
+    """Compte le nombre d'entrées récupération (RECUP ou DEMI_RECUP), indépendamment du type."""
+    if exclude_id:
+        qs = qs.exclude(id=exclude_id)
+    return qs.filter(type_jour__in=[WorkDay.TYPE_RECUP, WorkDay.TYPE_DEMI_RECUP]).count()
+
+
 def get_quota_recup_hv(year: int, ref_date: date, exclude_id=None) -> dict:
     """
     Calcule l'utilisation et les restes des quotas de récupération HV.
@@ -149,8 +156,9 @@ def get_quota_recup_hv(year: int, ref_date: date, exclude_id=None) -> dict:
     bim_end_month   = bim_start_month + 1
 
     base = WorkDay.objects.filter(date__year=year)
+    base_mois = base.filter(date__month=ref_date.month)
 
-    used_annee    = _count_recup_dj(base, exclude_id)
+    used_annee     = _count_recup_dj(base, exclude_id)
     used_trimestre = _count_recup_dj(
         base.filter(date__month__gte=trim_start_month, date__month__lte=trim_end_month),
         exclude_id,
@@ -159,14 +167,27 @@ def get_quota_recup_hv(year: int, ref_date: date, exclude_id=None) -> dict:
         base.filter(date__month__gte=bim_start_month, date__month__lte=bim_end_month),
         exclude_id,
     )
+    used_mois_entries = _count_recup_entries(base_mois, exclude_id)
 
     def dj_to_jours(dj): return float(dj / 2)
+
+    peut_poser_ce_mois = (
+        not is_bimestre_exclu(ref_date.month)
+        and used_mois_entries == 0
+        and max(RECUP_HV_BIMESTRE_DJ - used_bimestre, Decimal('0')) > 0
+        and max(RECUP_HV_TRIM_DJ     - used_trimestre, Decimal('0')) > 0
+        and max(RECUP_HV_ANNUEL_DJ   - used_annee,     Decimal('0')) > 0
+    )
 
     return {
         'annee':  year,
         'trimestre': trimestre,
         'bimestre':  bimestre,
         'bimestre_exclu': is_bimestre_exclu(ref_date.month),
+
+        # mensuel
+        'utilise_mois_entries': used_mois_entries,
+        'peut_poser_ce_mois':   peut_poser_ce_mois,
 
         # utilisé
         'utilise_annee_dj':      float(used_annee),

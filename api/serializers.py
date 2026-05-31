@@ -61,6 +61,20 @@ class WorkDaySerializer(serializers.ModelSerializer):
                 "Récupération HV impossible en juillet/août (bimestre exclu)."
             )
 
+        # Règle mensuelle : 1 seule entrée récupération par mois calendaire
+        entries_mois = WorkDay.objects.filter(
+            date__year=day_date.year,
+            date__month=day_date.month,
+            type_jour__in=[WorkDay.TYPE_RECUP, WorkDay.TYPE_DEMI_RECUP],
+        )
+        if exclude_id:
+            entries_mois = entries_mois.exclude(id=exclude_id)
+        if entries_mois.exists():
+            raise serializers.ValidationError(
+                "Une seule récupération HV est autorisée par mois calendaire "
+                f"({entries_mois.first().date} est déjà posée ce mois-ci)."
+            )
+
         # Vérification des quotas
         quota = get_quota_recup_hv(day_date.year, day_date, exclude_id=exclude_id)
         if cost_dj > Decimal(str(quota['reste_annee_dj'])):

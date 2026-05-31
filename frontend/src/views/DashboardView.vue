@@ -71,10 +71,17 @@ onUnmounted(() => {
                  }"></div>
           </div>
           <div class="mt-1" style="font-size:.75rem">
-            <span v-if="dash.compteur_mensuel.depasse_plafond" class="text-danger fw-semibold">
-              <i class="bi bi-exclamation-triangle-fill me-1"></i>
-              Plafond dépassé de {{ formatHours(dash.compteur_mensuel.compteur_actuel - 8) }} — posez une récupération avant fin de mois
-            </span>
+            <template v-if="dash.compteur_mensuel.depasse_plafond">
+              <span v-if="dash.quota_recup_hv && !dash.quota_recup_hv.peut_poser_ce_mois" class="text-danger fw-semibold">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                Plafond dépassé de {{ formatHours(dash.compteur_mensuel.compteur_actuel - 8) }}
+                — récupération déjà posée ce mois, <strong>{{ formatHours(dash.compteur_mensuel.compteur_actuel - 8) }} seront perdues</strong> en fin de mois
+              </span>
+              <span v-else class="text-danger fw-semibold">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                Plafond dépassé de {{ formatHours(dash.compteur_mensuel.compteur_actuel - 8) }} — posez une récupération avant fin de mois
+              </span>
+            </template>
             <span v-else-if="dash.compteur_mensuel.marge_avant_plafond > 0" class="text-muted">
               Marge restante avant plafond : <strong>{{ formatHours(dash.compteur_mensuel.marge_avant_plafond) }}</strong>
             </span>
@@ -103,11 +110,17 @@ onUnmounted(() => {
 
     <!-- Quotas Récupération HV -->
     <div class="card mb-4" v-if="dash.quota_recup_hv">
-      <div class="card-header bg-white d-flex align-items-center gap-2">
+      <div class="card-header bg-white d-flex align-items-center gap-2 flex-wrap">
         <i class="bi bi-hourglass-top text-primary"></i>
         Récupération Horaires Variables
         <span v-if="dash.quota_recup_hv.bimestre_exclu" class="badge bg-warning text-dark ms-2">
           <i class="bi bi-lock me-1"></i>Bimestre juillet/août — indisponible
+        </span>
+        <span v-else-if="dash.quota_recup_hv.utilise_mois_entries > 0" class="badge bg-danger ms-2">
+          <i class="bi bi-x-circle me-1"></i>Récupération déjà posée ce mois — indisponible
+        </span>
+        <span v-else-if="dash.quota_recup_hv.peut_poser_ce_mois" class="badge bg-success ms-2">
+          <i class="bi bi-check-circle me-1"></i>Disponible ce mois
         </span>
       </div>
       <div class="card-body">
